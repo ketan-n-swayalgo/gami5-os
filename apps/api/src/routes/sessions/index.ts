@@ -1,28 +1,37 @@
-import type { FastifyInstance, FastifyPluginAsync } from 'fastify'
+import type { FastifyInstance, FastifyPluginAsync, FastifyRequest, FastifyReply } from 'fastify'
 import { z } from 'zod'
 import { nanoid } from 'nanoid'
 import { SignJWT } from 'jose'
 
+const startSessionSchema = z.object({
+  uid: z.string().min(1),
+})
+
+const settleSessionSchema = z.object({
+  sessionToken: z.string(),
+  score: z.number().optional(),
+  events: z.array(z.object({
+    type: z.string(),
+    timestamp: z.number(),
+    data: z.record(z.unknown()).optional(),
+  })).optional(),
+})
+
+interface RewardTier {
+  id: string
+  label: string
+  value: string | number
+  type: string
+  probability: number
+  remaining: number
+}
+
 const sessionRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
   const prisma = app.prisma
 
-  const startSessionSchema = z.object({
-    uid: z.string().min(1),
-  })
-
-  const settleSessionSchema = z.object({
-    sessionToken: z.string(),
-    score: z.number().optional(),
-    events: z.array(z.object({
-      type: z.string(),
-      timestamp: z.number(),
-      data: z.record(z.unknown()).optional(),
-    })).optional(),
-  })
-
-  app.post('/:campaignId/sessions/start', async (request, reply) => {
+  app.post('/:campaignId/sessions/start', async (request: FastifyRequest, reply: FastifyReply) => {
     const { campaignId } = request.params as { campaignId: string }
-    const body = (request.server as unknown as { schema: { parse: (s: unknown, o: { body: unknown }) => unknown } }).schema.parse(startSessionSchema, { body: request.body })
+    const body = startSessionSchema.parse(request.body)
 
     const campaign = await prisma.campaign.findUnique({
       where: { id: campaignId },
@@ -47,7 +56,7 @@ const sessionRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
     const sessionToken = await new SignJWT({ campaignId, uid: body.uid })
       .setProtectedHeader({ alg: 'HS256' })
       .setExpirationTime('5m')
-      .sign(new TextEncoder().encode(process.env.JWT_SECRET))
+      .sign(new TextEncoder().encode(process.env.JWT_SECRET ?? 'secret'))
 
     const session = await prisma.playSession.create({
       data: {
@@ -64,9 +73,9 @@ const sessionRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
     })
   })
 
-  app.post('/:campaignId/sessions/settle', async (request, reply) => {
+  app.post('/:campaignId/sessions/settle', async (request: FastifyRequest, reply: FastifyReply) => {
     const { campaignId } = request.params as { campaignId: string }
-    const body = (request.server as unknown as { schema: { parse: (s: unknown, o: { body: unknown }) => unknown } }).schema.parse(settleSessionSchema, { body: request.body })
+    const body = settleSessionSchema.parse(request.body)
 
     const session = await prisma.playSession.findFirst({
       where: {
@@ -74,18 +83,18 @@ const sessionRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
         sessionToken: body.sessionToken,
         status: 'active',
       },
+      include: { campaign: true },
     })
 
     if (!session) {
       return reply.status(400).send({ message: 'Invalid or expired session' })
     }
 
-    const canvas = session.campaign?.canvas ?? {}
-    const behavior = (canvas as { behavior?: { rewardPool?: Array<{ id: string; label: string; value: string | number; type: string; probability: number; remaining: number }> } }).behavior
-    const rewardPool = behavior?.rewardPool ?? []
+    const canvas = session.campaign.canvas as { behavior?: { rewardPool?: RewardTier[] } }
+    const rewardPool = canvas.behavior?.rewardPool ?? []
 
     let win = false
-    let selectedReward = rewardPool[rewardPool.length - 1]
+    let selectedReward: RewardTier | undefined
 
     const roll = Math.random()
     let cumulative = 0

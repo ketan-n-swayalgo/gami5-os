@@ -5,8 +5,7 @@ import jwt from '@fastify/jwt'
 import rateLimit from '@fastify/rate-limit'
 import swagger from '@fastify/swagger'
 import swaggerUi from '@fastify/swagger-ui'
-import { serializerCompiler, validatorCompiler, ZodTypeProvider } from 'fastify-type-provider-zod'
-import { prismaPlugin } from './plugins/prisma.js'
+import prismaPlugin from './plugins/prisma.js'
 import authRoutes from './routes/auth/index.js'
 import campaignRoutes from './routes/campaigns/index.js'
 import sessionRoutes from './routes/sessions/index.js'
@@ -15,18 +14,9 @@ import gameRoutes from './routes/games/index.js'
 export function buildApp() {
   const app = Fastify({
     logger: {
-      transport: {
-        target: 'pino-pretty',
-        options: {
-          translateTime: 'HH:MM:ss Z',
-          ignore: 'pid,hostname',
-        },
-      },
+      level: 'info',
     },
-  }).withTypeProvider<ZodTypeProvider>()
-
-  app.setSerializerCompiler(serializerCompiler)
-  app.setValidatorCompiler(validatorCompiler)
+  })
 
   app.register(helmet)
   app.register(cors, {

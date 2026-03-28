@@ -1,4 +1,4 @@
-import { FastifyInstance, FastifyPluginAsync } from 'fastify'
+import type { FastifyInstance, FastifyPluginAsync } from 'fastify'
 import fp from 'fastify-plugin'
 import { PrismaClient } from '@prisma/client'
 
@@ -10,7 +10,7 @@ declare module 'fastify' {
 
 const prismaPlugin: FastifyPluginAsync = async (fastify: FastifyInstance) => {
   const prisma = new PrismaClient({
-    log: ['query', 'error', 'warn'],
+    log: ['error'],
   })
 
   await prisma.$connect()

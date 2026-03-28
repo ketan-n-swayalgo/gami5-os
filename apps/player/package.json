@@ -14,20 +14,20 @@
     "@gamifyos/game-sdk": "workspace:*",
     "@gamifyos/types": "workspace:*",
     "@gamifyos/ui": "workspace:*",
-    "@tanstack/react-query": "5.95.0",
-    "axios": "1.9.0",
+    "@tanstack/react-query": "5.95.2",
+    "axios": "1.14.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
-    "react-router-dom": "7.6.1",
-    "zustand": "5.0.5"
+    "react-router-dom": "7.13.2",
+    "zustand": "5.0.12"
   },
   "devDependencies": {
-    "@types/react": "19.2.4",
-    "@types/react-dom": "19.2.4",
-    "@vitejs/plugin-react": "4.4.1",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "6.0.1",
     "typescript": "5.8.3",
-    "vite": "8.3.1",
-    "@tailwindcss/vite": "4.1.6",
-    "tailwindcss": "4.1.6"
+    "vite": "8.0.3",
+    "@tailwindcss/vite": "4.2.2",
+    "tailwindcss": "4.2.2"
   }
 }

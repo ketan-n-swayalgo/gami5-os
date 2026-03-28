@@ -8,15 +8,15 @@
     "./*": "./src/components/*"
   },
   "devDependencies": {
-    "@types/react": "19.2.4",
-    "@types/react-dom": "19.2.4",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
     "react": "19.2.4",
     "typescript": "5.8.3"
   },
   "dependencies": {
     "@gamifyos/types": "workspace:*",
     "clsx": "2.1.1",
-    "tailwind-merge": "3.2.0"
+    "tailwind-merge": "3.5.0"
   },
   "peerDependencies": {
     "react": "^19.0.0",

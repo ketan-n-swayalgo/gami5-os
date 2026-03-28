@@ -1,8 +1,6 @@
-import type { FastifyInstance, FastifyPluginAsync } from 'fastify'
+import type { FastifyInstance, FastifyPluginAsync, FastifyRequest, FastifyReply } from 'fastify'
 import { z } from 'zod'
-import { ZodTypeProvider } from 'fastify-type-provider-zod'
-import { prisma } from '../../lib/prisma.js'
-import { hashPassword } from '../../lib/auth.js'
+import { hashPassword, verifyPassword } from '../../lib/auth.js'
 
 const registerSchema = z.object({
   email: z.string().email(),
@@ -15,12 +13,17 @@ const loginSchema = z.object({
   password: z.string(),
 })
 
+interface UserPayload {
+  id: string
+  email: string
+  name: string
+}
+
 const authRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
   const prisma = app.prisma
 
-  app.post('/register', async (request, reply) => {
-    const provider = request.server电线.Provider as ZodTypeProvider
-    const body = provider.schema.parse(registerSchema, { body: request.body })
+  app.post('/register', async (request: FastifyRequest, reply: FastifyReply) => {
+    const body = registerSchema.parse(request.body)
 
     const existing = await prisma.merchant.findUnique({
       where: { email: body.email },
@@ -46,17 +49,20 @@ const authRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
       name: merchant.name,
     })
 
-    const { passwordHash: _, ...merchantPublic } = merchant
-
     return reply.status(201).send({
       token,
-      merchant: merchantPublic,
+      merchant: {
+        id: merchant.id,
+        email: merchant.email,
+        name: merchant.name,
+        createdAt: merchant.createdAt.toISOString(),
+        updatedAt: merchant.updatedAt.toISOString(),
+      },
     })
   })
 
-  app.post('/login', async (request, reply) => {
-    const provider = request.server as unknown as { schema: { parse: (s: unknown, o: { body: unknown }) => { email: string; password: string } } }
-    const body = provider.schema.parse(loginSchema, { body: request.body })
+  app.post('/login', async (request: FastifyRequest, reply: FastifyReply) => {
+    const body = loginSchema.parse(request.body)
 
     const merchant = await prisma.merchant.findUnique({
       where: { email: body.email },
@@ -66,7 +72,7 @@ const authRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
       return reply.status(401).send({ message: 'Invalid credentials' })
     }
 
-    const valid = await Bun.password.verify(body.password, merchant.passwordHash)
+    const valid = await verifyPassword(body.password, merchant.passwordHash)
     if (!valid) {
       return reply.status(401).send({ message: 'Invalid credentials' })
     }
@@ -77,24 +83,26 @@ const authRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
       name: merchant.name,
     })
 
-    const { passwordHash: _, ...merchantPublic } = merchant
-
     return reply.send({
       token,
-      merchant: merchantPublic,
+      merchant: {
+        id: merchant.id,
+        email: merchant.email,
+        name: merchant.name,
+        createdAt: merchant.createdAt.toISOString(),
+        updatedAt: merchant.updatedAt.toISOString(),
+      },
     })
   })
 
-  app.get('/me', {
-    preHandler: [async (request, reply) => {
-      try {
-        await request.jwtVerify()
-      } catch {
-        return reply.status(401).send({ message: 'Unauthorized' })
-      }
-    }],
-  }, async (request) => {
-    return request.user
+  app.get('/me', async (request: FastifyRequest, reply: FastifyReply) => {
+    try {
+      await request.jwtVerify()
+      const user = request.user as UserPayload
+      return reply.send(user)
+    } catch {
+      return reply.status(401).send({ message: 'Unauthorized' })
+    }
   })
 }
 
