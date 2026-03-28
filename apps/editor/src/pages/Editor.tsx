@@ -1,9 +1,86 @@
+import { useEffect, useCallback } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
+import { useEditorStore } from '@/store/editorStore'
+import type { CanvasElement as CanvasElementType } from '@gamifyos/types'
+import Canvas from '@/components/canvas/Canvas'
+import LeftPanel from '@/components/panels/LeftPanel'
+import RightPanel from '@/components/panels/RightPanel'
+import TopToolbar from '@/components/toolbar/TopToolbar'
+import api from '@/lib/api'
+
 export default function Editor() {
+  const { campaignId } = useParams<{ campaignId: string }>()
+  const navigate = useNavigate()
+  const { setCampaign, campaign, removeElement, selectElement, undo, redo } = useEditorStore()
+
+  useEffect(() => {
+    if (!campaignId || campaignId === 'new') {
+      navigate('/')
+      return
+    }
+
+    const loadCampaign = async () => {
+      try {
+        const { data } = await api.get(`/campaigns/${campaignId}`)
+        if (data.campaign) {
+          setCampaign(data.campaign)
+        }
+      } catch (err) {
+        console.error('Failed to load campaign:', err)
+        navigate('/')
+      }
+    }
+
+    loadCampaign()
+  }, [campaignId, navigate, setCampaign])
+
+  const handleKeyDown = useCallback((e: KeyboardEvent) => {
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      const { selectedElementId } = useEditorStore.getState()
+      if (selectedElementId) {
+        const element = campaign?.steps[0]?.elements.find((el: CanvasElementType) => el.id === selectedElementId)
+        if (element && !element.locked) {
+          removeElement(selectedElementId)
+        }
+      }
+    }
+
+    if (e.key === 'Escape') {
+      selectElement(null)
+    }
+
+    if ((e.metaKey || e.ctrlKey) && e.key === 'z') {
+      e.preventDefault()
+      if (e.shiftKey) {
+        redo()
+      } else {
+        undo()
+      }
+    }
+  }, [campaign, removeElement, selectElement, undo, redo])
+
+  useEffect(() => {
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [handleKeyDown])
+
+  if (!campaign) {
+    return (
+      <div className="h-screen bg-gray-950 flex items-center justify-center">
+        <div className="text-white">Loading campaign...</div>
+      </div>
+    )
+  }
+
   return (
-    <div className="min-h-screen bg-gray-900 text-white flex items-center justify-center">
-      <div className="text-center">
-        <h1 className="text-2xl font-bold mb-4">Campaign Editor</h1>
-        <p className="text-gray-400">Editor coming soon...</p>
+    <div className="h-screen bg-gray-950 flex flex-col">
+      <TopToolbar />
+      <div className="flex-1 flex overflow-hidden">
+        <LeftPanel />
+        <Canvas />
+        <RightPanel />
       </div>
     </div>
   )

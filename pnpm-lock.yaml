@@ -126,6 +126,9 @@ importers:
       lucide-react:
         specifier: 0.511.0
         version: 0.511.0(react@19.2.4)
+      nanoid:
+        specifier: 5.1.7
+        version: 5.1.7
       re-resizable:
         specifier: 6.10.3
         version: 6.10.3(react-dom@19.2.4(react@19.2.4))(react@19.2.4)

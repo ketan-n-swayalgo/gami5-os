@@ -11,5 +11,8 @@
   },
   "dependencies": {
     "@gamifyos/types": "workspace:*"
+  },
+  "optionalDependencies": {
+    "@gamifyos/game-spin-wheel": "workspace:*"
   }
 }
