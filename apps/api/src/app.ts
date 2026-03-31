@@ -10,6 +10,8 @@ import authRoutes from './routes/auth/index.js'
 import campaignRoutes from './routes/campaigns/index.js'
 import sessionRoutes from './routes/sessions/index.js'
 import gameRoutes from './routes/games/index.js'
+import publicRoutes from './routes/public/index.js'
+import webhookRoutes from './routes/webhooks/index.js'
 
 export function buildApp() {
   const app = Fastify({
@@ -45,6 +47,8 @@ export function buildApp() {
   app.register(campaignRoutes, { prefix: '/api/campaigns' })
   app.register(sessionRoutes, { prefix: '/api/campaigns' })
   app.register(gameRoutes, { prefix: '/api/games' })
+  app.register(publicRoutes, { prefix: '/api/campaigns' })
+  app.register(webhookRoutes, { prefix: '/api/merchants' })
 
   app.get('/health', async () => ({ status: 'ok' }))
 

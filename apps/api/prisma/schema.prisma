@@ -47,6 +47,7 @@ model PlaySession {
   sessionToken String    @unique
   status       String    @default("active")
   outcome      Json?
+  formData     Json?
   startedAt    DateTime  @default(now())
   settledAt    DateTime?
 

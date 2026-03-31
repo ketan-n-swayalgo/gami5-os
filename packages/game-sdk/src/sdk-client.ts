@@ -1,4 +1,5 @@
-import type { GameSDK, PlayOutcome, GameEvent } from './types'
+import type { GameSDK, GameEvent } from './types'
+import type { PlayOutcome } from '@gamifyos/types'
 import type { StartSessionResponse, SettleSessionResponse } from '@gamifyos/types'
 
 export class GameSDKClient implements GameSDK {

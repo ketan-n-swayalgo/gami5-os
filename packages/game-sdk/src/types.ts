@@ -1,6 +1,11 @@
 import type { GameConfigSchema } from './config-schema'
-import type { GameConfig } from '@gamifyos/types'
-import type { PlayOutcome, GameEvent } from '@gamifyos/types'
+import type { GameConfig, PlayOutcome } from '@gamifyos/types'
+
+export type GameEvent = {
+  type: string
+  timestamp: number
+  data?: Record<string, unknown>
+}
 
 export interface GameModule {
   id: string
@@ -25,10 +30,4 @@ export interface GameSDK {
   settlePlay(score: number, events?: GameEvent[]): Promise<PlayOutcome>
   onReady(callback: () => void): void
   onComplete(outcome: PlayOutcome): void
-}
-
-export interface GameEvent {
-  type: string
-  timestamp: number
-  data?: Record<string, unknown>
 }

@@ -141,11 +141,77 @@ const campaignRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
       return reply.status(404).send({ message: 'Campaign not found' })
     }
 
+    const canvas = existing.canvas as {
+      steps?: Array<{ type: string; elements?: Array<{ type: string }> }>
+      behavior?: {
+        rewardPool?: Array<{ label: string; remaining: number; probability: number }>
+        totalPlays?: number
+        playsPerUser?: number
+        startAt?: string
+        endAt?: string
+      }
+    }
+
+    const errors: string[] = []
+
+    if (!canvas.behavior?.rewardPool || canvas.behavior.rewardPool.length === 0) {
+      errors.push('Reward pool is required')
+    } else {
+      const totalProbability = canvas.behavior.rewardPool.reduce((sum, r) => sum + (r.probability ?? 0), 0)
+      if (totalProbability > 1) {
+        errors.push('Total reward probability exceeds 1.0')
+      }
+    }
+
+    const hasGameSlot = canvas.steps?.some(
+      step => step.type === 'game' && step.elements?.some(el => el.type === 'game-slot')
+    )
+    if (!hasGameSlot) {
+      errors.push('Campaign must have a game slot')
+    }
+
+    if (!canvas.behavior?.totalPlays || canvas.behavior.totalPlays < 1) {
+      errors.push('Total plays must be at least 1')
+    }
+
+    if (!canvas.behavior?.playsPerUser || canvas.behavior.playsPerUser < 1) {
+      errors.push('Plays per user must be at least 1')
+    }
+
+    if (errors.length > 0) {
+      return reply.status(400).send({ message: errors.join('; ') })
+    }
+
     const campaign = await prisma.campaign.update({
       where: { id },
       data: {
         status: 'published',
         publishedAt: new Date(),
+      },
+    })
+
+    return reply.send({ 
+      campaign: campaign.canvas,
+      embedUrl: `/c/${id}?uid=:uid`,
+    })
+  })
+
+  app.post('/:id/unpublish', async (request: FastifyRequest, reply: FastifyReply) => {
+    const user = request.user as UserPayload
+    const { id } = request.params as { id: string }
+
+    const existing = await prisma.campaign.findFirst({
+      where: { id, merchantId: user.id },
+    })
+
+    if (!existing) {
+      return reply.status(404).send({ message: 'Campaign not found' })
+    }
+
+    const campaign = await prisma.campaign.update({
+      where: { id },
+      data: {
+        status: 'paused',
       },
     })
 

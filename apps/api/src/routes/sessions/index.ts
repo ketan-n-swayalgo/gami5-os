@@ -2,6 +2,31 @@ import type { FastifyInstance, FastifyPluginAsync, FastifyRequest, FastifyReply 
 import { z } from 'zod'
 import { nanoid } from 'nanoid'
 import { SignJWT } from 'jose'
+import { createHmac } from 'crypto'
+
+function generateSignature(payload: object, secret: string): string {
+  return createHmac('sha256', secret).update(JSON.stringify(payload)).digest('hex')
+}
+
+async function fireWebhook(
+  webhookUrl: string | null,
+  webhookSecret: string | null,
+  payload: { event: string; campaignId: string; sessionId: string; uid: string; reward: unknown; timestamp: string }
+) {
+  if (!webhookUrl) return
+  
+  const signature = webhookSecret ? generateSignature(payload, webhookSecret) : ''
+  
+  try {
+    await fetch(webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...payload, signature }),
+    })
+  } catch (err) {
+    console.error('Webhook failed:', err)
+  }
+}
 
 const startSessionSchema = z.object({
   uid: z.string().min(1),
@@ -91,24 +116,27 @@ const sessionRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
     }
 
     const canvas = session.campaign.canvas as { behavior?: { rewardPool?: RewardTier[] } }
-    const rewardPool = canvas.behavior?.rewardPool ?? []
+    const rewardPool = canvas.behavior?.rewardPool ? [...canvas.behavior.rewardPool] : []
 
     let win = false
     let selectedReward: RewardTier | undefined
+    let selectedRewardIndex = -1
 
     const roll = Math.random()
     let cumulative = 0
 
-    for (const reward of rewardPool) {
+    for (let i = 0; i < rewardPool.length; i++) {
+      const reward = rewardPool[i]!
       cumulative += reward.probability
       if (roll <= cumulative && reward.remaining > 0) {
         win = true
         selectedReward = reward
+        selectedRewardIndex = i
         break
       }
     }
 
-    if (win && selectedReward) {
+    if (win && selectedReward && selectedRewardIndex >= 0) {
       await prisma.playTransaction.create({
         data: {
           campaignId,
@@ -120,7 +148,25 @@ const sessionRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
           rewardType: selectedReward.type,
         },
       })
+
+      const updatedReward = rewardPool[selectedRewardIndex]!
+      updatedReward.remaining -= 1
     }
+
+    const updatedCanvas = {
+      ...canvas,
+      behavior: {
+        ...canvas.behavior,
+        rewardPool,
+      },
+    }
+
+    await prisma.campaign.update({
+      where: { id: campaignId },
+      data: {
+        canvas: updatedCanvas as any,
+      },
+    })
 
     await prisma.playSession.update({
       where: { id: session.id },
@@ -137,6 +183,32 @@ const sessionRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
         },
       },
     })
+
+    const merchant = await prisma.merchant.findUnique({
+      where: { id: session.campaign.merchantId },
+    })
+
+    const webhookPayload = {
+      event: win ? 'reward.won' : 'reward.lost',
+      campaignId,
+      sessionId: session.id,
+      uid: session.uid,
+      reward: selectedReward ? {
+        tierId: selectedReward.id,
+        label: selectedReward.label,
+        value: selectedReward.value,
+        type: selectedReward.type,
+      } : null,
+      timestamp: new Date().toISOString(),
+    }
+
+    if (merchant) {
+      fireWebhook(
+        merchant.webhookUrl,
+        merchant.webhookSecret,
+        webhookPayload
+      )
+    }
 
     return reply.send({
       outcome: {

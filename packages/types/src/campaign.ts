@@ -124,6 +124,9 @@ export interface CampaignCanvas {
   steps: CampaignStep[]
   behavior: CampaignBehavior
   status: 'draft' | 'published' | 'ended' | 'paused'
+  canvasConfig?: {
+    backgroundColor?: string
+  }
   createdAt?: string
   updatedAt?: string
 }
